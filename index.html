@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>学习错题本 · 把错题记下来</title>
+<meta name="description" content="按科目收集错题、记录错误原因、复习后标记掌握，数据保存在云端。" />
+<link rel="stylesheet" href="./assets/style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📕</text></svg>" />
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="brand">
+      <span class="brand-mark">📕</span>
+      <div>
+        <h1>学习错题本</h1>
+        <p class="brand-sub">把错题记下来，复习时按科目过一遍</p>
+      </div>
+    </div>
+    <div class="status" id="status" title="与云数据库的连接状态">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">正在连接云端…</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-num" id="statTotal">0</span>
+      <span class="stat-label">累计错题</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num" id="statMastered">0</span>
+      <span class="stat-label">已掌握</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num" id="statRate">0%</span>
+      <span class="stat-label">掌握率</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 添加错题 -->
+  <section class="card">
+    <h2 class="card-title">记一道错题</h2>
+
+    <div class="field">
+      <label class="field-label">所属科目</label>
+      <div class="chips" id="subjectPicker" role="radiogroup" aria-label="所属科目">
+        <button type="button" class="chip" data-subject="语文" role="radio" aria-checked="false">语文</button>
+        <button type="button" class="chip" data-subject="数学" role="radio" aria-checked="false">数学</button>
+        <button type="button" class="chip" data-subject="英语" role="radio" aria-checked="false">英语</button>
+        <button type="button" class="chip" data-subject="专业课" role="radio" aria-checked="false">专业课</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="question">题目内容</label>
+      <textarea id="question" rows="3" maxlength="2000"
+        placeholder="例如：函数 f(x)=x²-4x+3 的最小值是多少？（把题干和答案一起写下来）"></textarea>
+      <div class="field-foot"><span class="hint" id="questionHint">0 / 2000</span></div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="reason">错误原因</label>
+      <input id="reason" type="text" maxlength="500"
+        placeholder="例如：配方算错，把 -4x 看成了 +4x" />
+    </div>
+
+    <button class="btn btn-primary btn-block" id="saveBtn">保存这道错题</button>
+    <p class="form-tip" id="formTip" role="alert"></p>
+  </section>
+
+  <!-- 错题列表 -->
+  <section class="card">
+    <div class="list-head">
+      <h2 class="card-title">我的错题</h2>
+      <span class="list-count" id="listCount">0 条</span>
+    </div>
+
+    <div class="filters">
+      <div class="chips" id="filterSubject" role="group" aria-label="按科目筛选">
+        <button type="button" class="chip chip-sm is-on" data-filter="全部">全部</button>
+        <button type="button" class="chip chip-sm" data-filter="语文">语文</button>
+        <button type="button" class="chip chip-sm" data-filter="数学">数学</button>
+        <button type="button" class="chip chip-sm" data-filter="英语">英语</button>
+        <button type="button" class="chip chip-sm" data-filter="专业课">专业课</button>
+      </div>
+      <div class="segmented" id="filterStatus" role="group" aria-label="按状态筛选">
+        <button type="button" class="seg is-on" data-status="全部">全部</button>
+        <button type="button" class="seg" data-status="todo">待复习</button>
+        <button type="button" class="seg" data-status="done">已掌握</button>
+      </div>
+    </div>
+
+    <ul class="list" id="list"></ul>
+
+    <div class="empty" id="empty" hidden>
+      <div class="empty-emoji">📝</div>
+      <p class="empty-title" id="emptyTitle">还没有错题</p>
+      <p class="empty-sub" id="emptySub">在上面填一道题，点击「保存这道错题」就有了第一条记录。</p>
+    </div>
+
+    <div class="loading" id="loading" hidden>正在从云端读取…</div>
+    <div class="error-box" id="errorBox" hidden>
+      <p id="errorText">读取失败</p>
+      <button class="btn btn-ghost" id="retryBtn">重新加载</button>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <p>学习错题本 · 低代码开发实践结项作品</p>
+  <p class="foot-sub">数据存放在 Supabase 云端数据库，换设备打开也能看到</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./assets/config.js"></script>
+<script src="./assets/app.js"></script>
+</body>
+</html>
