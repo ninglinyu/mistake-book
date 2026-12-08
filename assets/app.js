@@ -226,6 +226,7 @@ async function onSubmit() {
     await api.create(row);
     els.question.value = "";
     els.reason.value = "";
+    resetFormSubject();
     updateHint();
     toast("已保存，去下面看看这条错题", "good");
     await load();
@@ -318,6 +319,16 @@ function updateHint() {
   const n = els.question.value.length;
   els.questionHint.textContent = `${n} / 2000`;
   els.questionHint.classList.toggle("over", n > 2000);
+}
+
+/* 保存成功后清空科目选择，避免下一次误用上一次的科目 */
+function resetFormSubject() {
+  state.formSubject = "";
+  els.subjectPicker.querySelectorAll(".chip").forEach((c) => {
+    c.classList.remove("is-on");
+    c.setAttribute("aria-checked", "false");
+  });
+  els.formTip.textContent = "";
 }
 
 /* ---------------- 启动 ---------------- */
