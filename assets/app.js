@@ -1,6 +1,7 @@
 /* =========================================================
  * 学习错题本 · 前端逻辑
  * 数据通过 Supabase 提供的 REST 接口读写（不用额外安装依赖）
+ * 功能：录入 / 筛选 / 搜索 / 排序 / 复习记录 / 各科统计 / 导出备份
  * ========================================================= */
 
 const cfg = window.APP_CONFIG;
@@ -12,11 +13,17 @@ const headers = {
   "Content-Type": "application/json",
 };
 
+const SUBJECTS = ["政治", "数学", "英语", "专业课"];
+const REVIEW_GAP = 3;   // 超过几天没复习就算“该复习了”
+const DAY = 86400000;
+
 const state = {
   items: [],
   subject: "全部",   // 列表筛选：全部 / 政治 / 数学 / 英语 / 专业课
-  status: "全部",    // 列表筛选：全部 / todo / done
+  status: "全部",    // 列表筛选：全部 / due（该复习） / todo（未掌握） / done（已掌握）
   formSubject: "",   // 表单里选中的科目
+  keyword: "",       // 搜索关键词
+  sort: "new",       // new / stale / subject
   saving: false,
 };
 
@@ -33,6 +40,7 @@ const els = {
   retryBtn: $("retryBtn"),
   listCount: $("listCount"),
   statTotal: $("statTotal"),
+  statDue: $("statDue"),
   statMastered: $("statMastered"),
   statRate: $("statRate"),
   question: $("question"),
@@ -43,6 +51,11 @@ const els = {
   subjectPicker: $("subjectPicker"),
   filterSubject: $("filterSubject"),
   filterStatus: $("filterStatus"),
+  searchInput: $("searchInput"),
+  sortSelect: $("sortSelect"),
+  exportBtn: $("exportBtn"),
+  backupBtn: $("backupBtn"),
+  chart: $("chart"),
   statusDot: $("statusDot"),
   statusText: $("statusText"),
   toast: $("toast"),
@@ -66,6 +79,26 @@ function fmtDate(iso) {
   if (Number.isNaN(d.getTime())) return "";
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function fmtDateTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function daysSince(iso) {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return 0;
+  return Math.max(0, Math.floor((Date.now() - t) / DAY));
+}
+
+/* 没掌握、且从没复习过或距上次复习超过 REVIEW_GAP 天 → 该复习了 */
+function isDue(it) {
+  if (it.mastered) return false;
+  if (!it.last_reviewed_at) return true;
+  return daysSince(it.last_reviewed_at) >= REVIEW_GAP;
 }
 
 function esc(str) {
@@ -100,33 +133,105 @@ const api = {
       headers: { ...headers, Prefer: "return=representation" },
       body: JSON.stringify(row),
     }),
-  setMastered: (id, mastered) =>
+  patch: (id, patch) =>
     request(`?id=eq.${id}`, {
       method: "PATCH",
       headers: { ...headers, Prefer: "return=representation" },
-      body: JSON.stringify({ mastered }),
+      body: JSON.stringify(patch),
     }),
+  setMastered: (id, mastered) => api.patch(id, { mastered }),
+  logReview: (id, count) =>
+    api.patch(id, { review_count: count, last_reviewed_at: new Date().toISOString() }),
   remove: (id) => request(`?id=eq.${id}`, { method: "DELETE" }),
 };
 
 /* ---------------- 渲染 ---------------- */
 function visibleItems() {
-  return state.items.filter((it) => {
+  const kw = state.keyword.trim().toLowerCase();
+  const rows = state.items.filter((it) => {
     const okSubject = state.subject === "全部" || it.subject === state.subject;
     const okStatus =
       state.status === "全部" ||
-      (state.status === "done" ? it.mastered : !it.mastered);
-    return okSubject && okStatus;
+      (state.status === "done" ? it.mastered
+        : state.status === "due" ? isDue(it)
+          : !it.mastered);
+    const okKeyword =
+      !kw ||
+      `${it.question} ${it.reason || ""} ${it.subject}`.toLowerCase().includes(kw);
+    return okSubject && okStatus && okKeyword;
   });
+
+  const byTime = (a, b) => new Date(b.created_at) - new Date(a.created_at);
+  if (state.sort === "stale") {
+    rows.sort((a, b) => {
+      if (a.mastered !== b.mastered) return a.mastered ? 1 : -1;
+      const ta = a.last_reviewed_at ? new Date(a.last_reviewed_at).getTime() : 0;
+      const tb = b.last_reviewed_at ? new Date(b.last_reviewed_at).getTime() : 0;
+      return ta === tb ? byTime(a, b) : ta - tb;
+    });
+  } else if (state.sort === "subject") {
+    rows.sort((a, b) => {
+      const ia = SUBJECTS.indexOf(a.subject);
+      const ib = SUBJECTS.indexOf(b.subject);
+      const da = ia < 0 ? 99 : ia;
+      const db = ib < 0 ? 99 : ib;
+      return da === db ? byTime(a, b) : da - db;
+    });
+  } else {
+    rows.sort(byTime);
+  }
+  return rows;
 }
 
 function renderStats() {
   const total = state.items.length;
   const done = state.items.filter((i) => i.mastered).length;
+  const due = state.items.filter(isDue).length;
   const rate = total ? Math.round((done / total) * 100) : 0;
   els.statTotal.textContent = total;
+  els.statDue.textContent = due;
   els.statMastered.textContent = done;
   els.statRate.textContent = rate + "%";
+}
+
+function renderChart() {
+  if (!state.items.length) {
+    els.chart.innerHTML = '<p class="chart-empty">还没有数据，录几条错题就能看到各科对比。</p>';
+    return;
+  }
+  const names = SUBJECTS.filter((s) => state.items.some((i) => i.subject === s));
+  const other = state.items.filter((i) => !SUBJECTS.includes(i.subject)).map((i) => i.subject);
+  const all = names.concat([...new Set(other)]);
+  const max = Math.max(
+    1,
+    ...all.map((s) => state.items.filter((i) => i.subject === s).length)
+  );
+
+  els.chart.innerHTML = all
+    .map((s) => {
+      const rows = state.items.filter((i) => i.subject === s);
+      const done = rows.filter((i) => i.mastered).length;
+      const todo = rows.length - done;
+      const wp = (n) => ((n / max) * 100).toFixed(1);
+      return `
+      <div class="chart-row">
+        <span class="chart-name">${esc(s)}</span>
+        <span class="chart-track" title="${esc(s)}：未掌握 ${todo} 条，已掌握 ${done} 条">
+          <i class="chart-fill-todo" style="width:${wp(todo)}%"></i>
+          <i class="chart-fill-done" style="width:${wp(done)}%"></i>
+        </span>
+        <span class="chart-num">${done}/${rows.length}</span>
+      </div>`;
+    })
+    .join("");
+}
+
+function reviewText(it) {
+  const n = it.review_count || 0;
+  if (!n) return "还没复习过";
+  const d = daysSince(it.last_reviewed_at);
+  const when = d === 0 ? "今天" : d === 1 ? "昨天" : `${d} 天前`;
+  return `复习 ${n} 次 · 上次 ${when}`;
 }
 
 function renderList() {
@@ -139,11 +244,14 @@ function renderList() {
     <li class="item ${it.mastered ? "is-mastered" : ""}" data-id="${it.id}">
       <div class="item-top">
         <span class="badge" data-subject="${esc(it.subject)}">${esc(it.subject)}</span>
+        ${isDue(it) ? '<span class="tag-due">该复习了</span>' : ""}
         <span class="item-date">${fmtDate(it.created_at)}</span>
       </div>
       <p class="item-question">${esc(it.question)}</p>
       ${it.reason ? `<p class="item-reason">错因：${esc(it.reason)}</p>` : `<p class="item-reason"><em>还没有写错误原因</em></p>`}
+      <div class="item-meta"><span>${reviewText(it)}</span></div>
       <div class="item-actions">
+        <button class="mini" data-act="review">记录一次复习</button>
         <button class="mini ${it.mastered ? "is-done" : ""}" data-act="mastered">
           ${it.mastered ? "✓ 已掌握" : "标记已掌握"}
         </button>
@@ -153,10 +261,14 @@ function renderList() {
     )
     .join("");
 
-  const filtered = state.subject !== "全部" || state.status !== "全部";
+  const filtered =
+    state.subject !== "全部" || state.status !== "全部" || state.keyword.trim() !== "";
   if (rows.length === 0) {
     els.empty.hidden = false;
-    if (filtered) {
+    if (state.keyword.trim()) {
+      els.emptyTitle.textContent = "没搜到匹配的错题";
+      els.emptySub.textContent = "换个关键词试试，或者清空搜索框。";
+    } else if (filtered) {
       els.emptyTitle.textContent = "这个筛选条件下没有错题";
       els.emptySub.textContent = "换一个科目或状态看看，也可以点「全部」恢复。";
     } else {
@@ -168,6 +280,7 @@ function renderList() {
   }
 
   renderStats();
+  renderChart();
 }
 
 /* ---------------- 数据加载 ---------------- */
@@ -251,6 +364,22 @@ async function onListClick(e) {
 
   btn.disabled = true;
 
+  if (btn.dataset.act === "review") {
+    const next = (item.review_count || 0) + 1;
+    try {
+      await api.logReview(id, next);
+      item.review_count = next;
+      item.last_reviewed_at = new Date().toISOString();
+      renderList();
+      toast(`已记下第 ${next} 次复习`, "good");
+    } catch (err) {
+      toast("记录失败：" + err.message, "bad");
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+
   if (btn.dataset.act === "mastered") {
     const next = !item.mastered;
     try {
@@ -284,6 +413,68 @@ async function onListClick(e) {
   }
 }
 
+/* ---------------- 导出与备份 ---------------- */
+function download(name, text, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+}
+
+function csvCell(v) {
+  const s = String(v == null ? "" : v).replace(/"/g, '""');
+  return `"${s}"`;
+}
+
+function exportCsv() {
+  const rows = visibleItems();
+  if (!rows.length) {
+    toast("当前没有可导出的错题", "bad");
+    return;
+  }
+  const head = ["科目", "题目内容", "错误原因", "是否已掌握", "复习次数", "最后复习时间", "记录时间"];
+  const body = rows.map((it) =>
+    [
+      it.subject,
+      it.question,
+      it.reason || "",
+      it.mastered ? "已掌握" : "未掌握",
+      it.review_count || 0,
+      it.last_reviewed_at ? fmtDateTime(it.last_reviewed_at) : "",
+      fmtDateTime(it.created_at),
+    ].map(csvCell).join(",")
+  );
+  // 加 BOM，Excel 打开中文不乱码
+  const text = "\uFEFF" + [head.map(csvCell).join(","), ...body].join("\r\n");
+  download(`错题本-${stamp()}.csv`, text, "text/csv;charset=utf-8");
+  toast(`已导出 ${rows.length} 条错题`, "good");
+}
+
+function backupJson() {
+  if (!state.items.length) {
+    toast("还没有数据可以备份", "bad");
+    return;
+  }
+  const text = JSON.stringify(
+    { exportedAt: new Date().toISOString(), table: cfg.table, rows: state.items },
+    null,
+    2
+  );
+  download(`错题本备份-${stamp()}.json`, text, "application/json;charset=utf-8");
+  toast(`已备份 ${state.items.length} 条记录`, "good");
+}
+
 /* ---------------- 筛选与输入 ---------------- */
 function bindFilters() {
   els.subjectPicker.addEventListener("click", (e) => {
@@ -313,6 +504,19 @@ function bindFilters() {
     els.filterStatus.querySelectorAll(".seg").forEach((s) => s.classList.toggle("is-on", s === seg));
     renderList();
   });
+
+  els.searchInput.addEventListener("input", () => {
+    state.keyword = els.searchInput.value;
+    renderList();
+  });
+
+  els.sortSelect.addEventListener("change", () => {
+    state.sort = els.sortSelect.value;
+    renderList();
+  });
+
+  els.exportBtn.addEventListener("click", exportCsv);
+  els.backupBtn.addEventListener("click", backupJson);
 }
 
 function updateHint() {

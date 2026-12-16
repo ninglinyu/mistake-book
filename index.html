@@ -31,6 +31,10 @@
       <span class="stat-label">累计错题</span>
     </div>
     <div class="stat">
+      <span class="stat-num" id="statDue">0</span>
+      <span class="stat-label">该复习了</span>
+    </div>
+    <div class="stat">
       <span class="stat-num" id="statMastered">0</span>
       <span class="stat-label">已掌握</span>
     </div>
@@ -81,6 +85,28 @@
       <span class="list-count" id="listCount">0 条</span>
     </div>
 
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="搜索题目或错因…" aria-label="搜索错题" />
+      <select id="sortSelect" class="select" aria-label="排序方式">
+        <option value="new">最新优先</option>
+        <option value="stale">最久没复习</option>
+        <option value="subject">按科目排</option>
+      </select>
+      <button type="button" class="btn btn-ghost" id="exportBtn">导出 CSV</button>
+      <button type="button" class="btn btn-ghost" id="backupBtn">备份 JSON</button>
+    </div>
+
+    <div class="chart-block">
+      <div class="chart-head">
+        <span>各科掌握情况</span>
+        <span class="chart-legend">
+          <i class="key key-todo"></i>未掌握
+          <i class="key key-done"></i>已掌握
+        </span>
+      </div>
+      <div class="chart" id="chart"></div>
+    </div>
+
     <div class="filters">
       <div class="chips" id="filterSubject" role="group" aria-label="按科目筛选">
         <button type="button" class="chip chip-sm is-on" data-filter="全部">全部</button>
@@ -91,7 +117,8 @@
       </div>
       <div class="segmented" id="filterStatus" role="group" aria-label="按状态筛选">
         <button type="button" class="seg is-on" data-status="全部">全部</button>
-        <button type="button" class="seg" data-status="todo">待复习</button>
+        <button type="button" class="seg" data-status="due">该复习</button>
+        <button type="button" class="seg" data-status="todo">未掌握</button>
         <button type="button" class="seg" data-status="done">已掌握</button>
       </div>
     </div>

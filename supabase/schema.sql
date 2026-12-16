@@ -2,13 +2,20 @@
 -- 在 Supabase SQL Editor 或 psql 中执行
 
 create table if not exists public.mistakes (
-  id          uuid primary key default gen_random_uuid(),
-  subject     text        not null check (char_length(btrim(subject)) between 1 and 12),
-  question    text        not null check (char_length(btrim(question)) between 1 and 2000),
-  reason      text        not null default '' check (char_length(reason) <= 500),
-  mastered    boolean     not null default false,
-  created_at  timestamptz not null default now()
+  id               uuid primary key default gen_random_uuid(),
+  subject          text        not null check (char_length(btrim(subject)) between 1 and 12),
+  question         text        not null check (char_length(btrim(question)) between 1 and 2000),
+  reason           text        not null default '' check (char_length(reason) <= 500),
+  mastered         boolean     not null default false,
+  review_count     integer     not null default 0,
+  last_reviewed_at timestamptz,
+  created_at       timestamptz not null default now()
 );
+
+-- 已在旧版表上升级时补字段（可重复执行）
+alter table public.mistakes
+  add column if not exists review_count     integer not null default 0,
+  add column if not exists last_reviewed_at timestamptz;
 
 create index if not exists mistakes_subject_idx on public.mistakes (subject);
 create index if not exists mistakes_created_idx on public.mistakes (created_at desc);

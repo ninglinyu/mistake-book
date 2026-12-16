@@ -75,7 +75,7 @@ body {
 
 .stats {
   max-width: 760px; margin: 20px auto 0;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
 .stat {
@@ -182,8 +182,7 @@ textarea::placeholder, input::placeholder { color: var(--ink-3); }
 .list-head .card-title { margin-bottom: 0; }
 .list-count { font-size: 13px; color: var(--ink-3); }
 
-.filters { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 6px; }
-.segmented {
+.filters { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 6px; }.segmented {
   display: inline-flex; background: #f1f2f8; padding: 4px; border-radius: 10px; gap: 2px;
   width: fit-content;
 }
@@ -192,6 +191,52 @@ textarea::placeholder, input::placeholder { color: var(--ink-3); }
   background: transparent; color: var(--ink-2); cursor: pointer;
 }
 .seg.is-on { background: #fff; color: var(--brand); font-weight: 600; box-shadow: 0 2px 6px rgba(27,34,51,.08); }
+
+/* ---------- 工具条：搜索 / 排序 / 导出 ---------- */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.toolbar input[type="search"] {
+  flex: 1 1 190px; min-width: 0;
+  font: inherit; font-size: 13px; color: var(--ink);
+  padding: 8px 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: #fafbfe; outline: none; transition: .18s;
+}
+.toolbar input[type="search"]:focus {
+  border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px rgba(79,70,229,.1);
+}
+.select {
+  font: inherit; font-size: 13px; color: var(--ink-2);
+  padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 10px; background: #fafbfe; cursor: pointer;
+}
+.toolbar .btn-ghost { padding: 8px 12px; border-radius: 10px; }
+
+/* ---------- 各科掌握情况 ---------- */
+.chart-block {
+  margin: 12px 0 4px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: #fdfdff;
+}
+.chart-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: var(--ink-3); margin-bottom: 10px;
+}
+.chart-legend { display: inline-flex; align-items: center; gap: 5px; }
+.key { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.key-todo { background: #c9c6f7; }
+.key-done { background: #7fd8b4; margin-left: 6px; }
+.chart-row {
+  display: grid; grid-template-columns: 58px 1fr 44px;
+  align-items: center; gap: 8px; font-size: 12px; margin-bottom: 7px;
+}
+.chart-row:last-child { margin-bottom: 0; }
+.chart-name { color: var(--ink-2); }
+.chart-track {
+  height: 10px; border-radius: 999px; background: #f0f1f7;
+  overflow: hidden; display: flex;
+}
+.chart-fill-done { background: linear-gradient(90deg, #12b981, #55d3a6); }
+.chart-fill-todo { background: #c9c6f7; }
+.chart-num { text-align: right; color: var(--ink-3); }
+.chart-empty { font-size: 12px; color: var(--ink-3); padding: 2px 0; }
 
 .list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 
@@ -230,7 +275,17 @@ textarea::placeholder, input::placeholder { color: var(--ink-3); }
 }
 .item-reason em { font-style: normal; color: var(--ink-3); }
 
-.item-actions { display: flex; gap: 8px; margin-top: 10px; }
+.item-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+.item-meta {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 8px; font-size: 12px; color: var(--ink-3);
+}
+.tag-due {
+  font-size: 11px; font-weight: 600; color: #b23c3f;
+  background: #fff3f3; border: 1px solid #f6dcdd;
+  padding: 1px 8px; border-radius: 999px;
+}
 .mini {
   font: inherit; font-size: 13px; font-weight: 600;
   padding: 6px 12px; border-radius: 9px; cursor: pointer;
@@ -283,4 +338,8 @@ textarea::placeholder, input::placeholder { color: var(--ink-3); }
   .wrap { padding: 12px 12px 4px; }
   .card { padding: 15px; }
   .stat-num { font-size: 20px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .segmented { width: 100%; }
+  .seg { flex: 1 1 0; padding: 6px 8px; }
+  .toolbar .btn-ghost { flex: 1 1 auto; }
 }
