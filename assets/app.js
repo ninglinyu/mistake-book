@@ -14,7 +14,7 @@ const headers = {
 
 const state = {
   items: [],
-  subject: "全部",   // 列表筛选：全部 / 语文 / 数学 / 英语 / 专业课
+  subject: "全部",   // 列表筛选：全部 / 政治 / 数学 / 英语 / 专业课
   status: "全部",    // 列表筛选：全部 / todo / done
   formSubject: "",   // 表单里选中的科目
   saving: false,

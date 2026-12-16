@@ -211,7 +211,7 @@ textarea::placeholder, input::placeholder { color: var(--ink-3); }
   padding: 3px 10px; border-radius: 999px;
   background: #eef0ff; color: #5b52d6;
 }
-.badge[data-subject="语文"] { background: #fff1f0; color: #d9534f; }
+.badge[data-subject="政治"] { background: #e9f2fb; color: #21618c; }
 .badge[data-subject="数学"] { background: #eef0ff; color: #5b52d6; }
 .badge[data-subject="英语"] { background: #e8f7f0; color: #128f63; }
 .badge[data-subject="专业课"] { background: #fff4e5; color: #b26a00; }
