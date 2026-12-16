@@ -1,7 +1,20 @@
 # 学习错题本（Mistake Book）
 
-一个用于收集和复习错题的网页应用：按科目记下错题与错误原因，复习后标记"已掌握"，
-页面顶部实时显示错题总数、已掌握数量和掌握率。
+一个用于收集和复习错题的网页应用：按科目记下错题与错误原因，复习后标记"已掌握"。
+除了录入和筛选，还能搜索题目、按"最久没复习"排序、记录每次复习、看各科掌握情况图，
+以及把数据导出成 CSV 或备份成 JSON。页面顶部实时显示错题总数、该复习数量、已掌握数量和掌握率。
+
+## 功能清单
+
+| 模块 | 说明 |
+| --- | --- |
+| 录入 | 选科目、填题目与错因，题目非空、最多 2000 字 |
+| 筛选 | 按科目 + 状态（全部 / 该复习 / 未掌握 / 已掌握）叠加筛选 |
+| 搜索 | 关键词匹配题目、错因或科目，与筛选条件叠加 |
+| 排序 | 最新优先 / 最久没复习 / 按科目排 |
+| 复习记录 | 每点一次"记录一次复习"，复习次数 +1 并记下时间；超过 3 天没复习的未掌握错题标"该复习了" |
+| 统计 | 顶部四项统计 + 各科未掌握/已掌握条形图 |
+| 导出 | 当前筛选结果导出 CSV（带 BOM，Excel 不乱码）、全量备份 JSON |
 
 - 前端：纯 HTML + CSS + JavaScript（无框架、无构建步骤）
 - 数据库：Supabase（PostgreSQL + 自动生成的 REST 接口）
@@ -36,6 +49,8 @@ python3 -m http.server 8899
 | question | text | 题目内容，限 1–2000 字，去空格后不能为空 |
 | reason | text | 错误原因，最多 500 字 |
 | mastered | boolean | 是否已掌握，默认 false |
+| review_count | integer | 复习次数，默认 0 |
+| last_reviewed_at | timestamptz | 上次复习时间，未复习为 null |
 | created_at | timestamptz | 创建时间，默认当前时间 |
 
 表启用了行级安全（RLS），当前为课程演示版，未接入登录，因此对 `anon` 角色开放读写；
@@ -51,6 +66,7 @@ python3 -m http.server 8899
 | 读取全部 | `GET /rest/v1/mistakes?select=*&order=created_at.desc` |
 | 新增 | `POST /rest/v1/mistakes` |
 | 修改掌握状态 | `PATCH /rest/v1/mistakes?id=eq.{id}` |
+| 记录一次复习 | `PATCH /rest/v1/mistakes?id=eq.{id}`，body 带 `review_count` 与 `last_reviewed_at` |
 | 删除 | `DELETE /rest/v1/mistakes?id=eq.{id}` |
 
 ## 部署
