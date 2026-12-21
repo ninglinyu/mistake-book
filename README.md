@@ -8,7 +8,7 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 录入 | 选科目、填题目与错因，题目非空、最多 2000 字 |
+| 录入 | 选科目、填题目与错因，题目非空、最多 2000 字；可附最多 3 张图片（每张 5MB 内） |
 | 筛选 | 按科目 + 状态（全部 / 该复习 / 未掌握 / 已掌握）叠加筛选 |
 | 搜索 | 关键词匹配题目、错因或科目，与筛选条件叠加 |
 | 排序 | 最新优先 / 最久没复习 / 按科目排 |
@@ -18,6 +18,7 @@
 
 - 前端：纯 HTML + CSS + JavaScript（无框架、无构建步骤）
 - 数据库：Supabase（PostgreSQL + 自动生成的 REST 接口）
+- 图片存储：Supabase Storage 公开桶 mistake-images，删除错题时同步删除图片
 - 部署：Vercel 静态托管，GitHub 推送后自动重新部署
 
 ## 目录结构
@@ -51,6 +52,7 @@ python3 -m http.server 8899
 | mastered | boolean | 是否已掌握，默认 false |
 | review_count | integer | 复习次数，默认 0 |
 | last_reviewed_at | timestamptz | 上次复习时间，未复习为 null |
+| images | jsonb | 图片公开链接数组，默认空数组；图片文件存于 Storage 桶 mistake-images |
 | created_at | timestamptz | 创建时间，默认当前时间 |
 
 表启用了行级安全（RLS），当前为课程演示版，未接入登录，因此对 `anon` 角色开放读写；

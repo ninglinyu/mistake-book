@@ -9,13 +9,30 @@ create table if not exists public.mistakes (
   mastered         boolean     not null default false,
   review_count     integer     not null default 0,
   last_reviewed_at timestamptz,
+  images           jsonb       not null default '[]'::jsonb,
   created_at       timestamptz not null default now()
 );
 
 -- 已在旧版表上升级时补字段（可重复执行）
 alter table public.mistakes
   add column if not exists review_count     integer not null default 0,
-  add column if not exists last_reviewed_at timestamptz;
+  add column if not exists last_reviewed_at timestamptz,
+  add column if not exists images           jsonb not null default '[]'::jsonb;
+
+-- 错题图片存储桶（公开可读，匿名可写，仅课程演示用）
+insert into storage.buckets (id, name, public)
+values ('mistake-images', 'mistake-images', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists mistake_images_read on storage.objects;
+drop policy if exists mistake_images_insert on storage.objects;
+drop policy if exists mistake_images_delete on storage.objects;
+create policy mistake_images_read on storage.objects for select to anon, authenticated
+  using (bucket_id = 'mistake-images');
+create policy mistake_images_insert on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'mistake-images');
+create policy mistake_images_delete on storage.objects for delete to anon, authenticated
+  using (bucket_id = 'mistake-images');
 
 create index if not exists mistakes_subject_idx on public.mistakes (subject);
 create index if not exists mistakes_created_idx on public.mistakes (created_at desc);

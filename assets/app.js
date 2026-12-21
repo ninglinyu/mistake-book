@@ -24,6 +24,7 @@ const state = {
   formSubject: "",   // 表单里选中的科目
   keyword: "",       // 搜索关键词
   sort: "new",       // new / stale / subject
+  pendingFiles: [],  // 表单里待上传的图片
   saving: false,
 };
 
@@ -56,6 +57,12 @@ const els = {
   exportBtn: $("exportBtn"),
   backupBtn: $("backupBtn"),
   chart: $("chart"),
+  imageInput: $("imageInput"),
+  previews: $("previews"),
+  imageHint: $("imageHint"),
+  lightbox: $("lightbox"),
+  lightboxImg: $("lightboxImg"),
+  lightboxClose: $("lightboxClose"),
   statusDot: $("statusDot"),
   statusText: $("statusText"),
   toast: $("toast"),
@@ -144,6 +151,87 @@ const api = {
     api.patch(id, { review_count: count, last_reviewed_at: new Date().toISOString() }),
   remove: (id) => request(`?id=eq.${id}`, { method: "DELETE" }),
 };
+
+/* ---------------- 图片上传（Supabase Storage） ---------------- */
+const BUCKET = "mistake-images";
+const MAX_IMAGES = 3;
+const MAX_SIZE = 5 * 1024 * 1024;
+
+function storagePath(url) {
+  const marker = `/object/public/${BUCKET}/`;
+  const i = url.indexOf(marker);
+  return i < 0 ? "" : decodeURIComponent(url.slice(i + marker.length));
+}
+
+async function uploadImage(file) {
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const name = `${crypto.randomUUID()}.${ext}`;
+  const res = await fetch(`${cfg.supabaseUrl}/storage/v1/object/${BUCKET}/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: cfg.supabaseAnonKey,
+      Authorization: `Bearer ${cfg.supabaseAnonKey}`,
+      "Content-Type": file.type || "application/octet-stream",
+    },
+    body: file,
+  });
+  if (!res.ok) throw new Error(`图片上传失败 ${res.status}`);
+  return `${cfg.supabaseUrl}/storage/v1/object/public/${BUCKET}/${name}`;
+}
+
+async function removeImage(url) {
+  const path = storagePath(url);
+  if (!path) return;
+  try {
+    await fetch(`${cfg.supabaseUrl}/storage/v1/object/${BUCKET}/${path}`, {
+      method: "DELETE",
+      headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${cfg.supabaseAnonKey}` },
+    });
+  } catch (_) { /* 图片删不掉不影响错题删除 */ }
+}
+
+/* 表单里待上传的图片：{ file, url } */
+function renderPreviews() {
+  const files = state.pendingFiles;
+  els.previews.hidden = files.length === 0;
+  els.previews.innerHTML = files
+    .map(
+      (f, i) => `
+    <div class="preview">
+      <img src="${f.url}" alt="待上传图片 ${i + 1}" />
+      <button type="button" class="preview-del" data-img-remove="${i}" aria-label="移除这张图片">×</button>
+    </div>`
+    )
+    .join("");
+}
+
+function onPickImages() {
+  const picked = Array.from(els.imageInput.files || []);
+  for (const file of picked) {
+    if (state.pendingFiles.length >= MAX_IMAGES) {
+      toast(`最多只能传 ${MAX_IMAGES} 张图片`, "bad");
+      break;
+    }
+    if (!file.type.startsWith("image/")) {
+      toast("只能选择图片文件", "bad");
+      continue;
+    }
+    if (file.size > MAX_SIZE) {
+      toast(`「${file.name}」超过 5MB，没有加入`, "bad");
+      continue;
+    }
+    state.pendingFiles.push({ file, url: URL.createObjectURL(file) });
+  }
+  els.imageInput.value = "";
+  renderPreviews();
+}
+
+function clearPendingFiles() {
+  state.pendingFiles.forEach((f) => URL.revokeObjectURL(f.url));
+  state.pendingFiles = [];
+  els.imageInput.value = "";
+  renderPreviews();
+}
 
 /* ---------------- 渲染 ---------------- */
 function visibleItems() {
@@ -249,6 +337,10 @@ function renderList() {
       </div>
       <p class="item-question">${esc(it.question)}</p>
       ${it.reason ? `<p class="item-reason">错因：${esc(it.reason)}</p>` : `<p class="item-reason"><em>还没有写错误原因</em></p>`}
+      ${Array.isArray(it.images) && it.images.length ? `
+      <div class="thumbs">
+        ${it.images.map((src, i) => `<button type="button" class="thumb" data-full="${esc(src)}" aria-label="查看第 ${i + 1} 张大图"><img src="${esc(src)}" alt="错题图片 ${i + 1}" loading="lazy" /></button>`).join("")}
+      </div>` : ""}
       <div class="item-meta"><span>${reviewText(it)}</span></div>
       <div class="item-actions">
         <button class="mini" data-act="review">记录一次复习</button>
@@ -336,12 +428,21 @@ async function onSubmit() {
   els.saveBtn.textContent = "正在保存…";
 
   try {
-    await api.create(row);
+    let imageUrls = [];
+    if (state.pendingFiles.length) {
+      els.saveBtn.textContent = "正在上传图片…";
+      imageUrls = [];
+      for (const f of state.pendingFiles) {
+        imageUrls.push(await uploadImage(f.file));
+      }
+    }
+    await api.create({ ...row, images: imageUrls });
     els.question.value = "";
     els.reason.value = "";
     resetFormSubject();
+    clearPendingFiles();
     updateHint();
-    toast("已保存，去下面看看这条错题", "good");
+    toast(imageUrls.length ? "已保存，图片也一起存好了" : "已保存，去下面看看这条错题", "good");
     await load();
   } catch (err) {
     els.formTip.textContent = "保存失败：" + err.message;
@@ -401,6 +502,7 @@ async function onListClick(e) {
       return;
     }
     try {
+      await Promise.all((item.images || []).map(removeImage));
       await api.remove(id);
       state.items = state.items.filter((i) => i.id !== id);
       renderList();
@@ -443,7 +545,7 @@ function exportCsv() {
     toast("当前没有可导出的错题", "bad");
     return;
   }
-  const head = ["科目", "题目内容", "错误原因", "是否已掌握", "复习次数", "最后复习时间", "记录时间"];
+  const head = ["科目", "题目内容", "错误原因", "是否已掌握", "复习次数", "最后复习时间", "图片链接", "记录时间"];
   const body = rows.map((it) =>
     [
       it.subject,
@@ -452,6 +554,7 @@ function exportCsv() {
       it.mastered ? "已掌握" : "未掌握",
       it.review_count || 0,
       it.last_reviewed_at ? fmtDateTime(it.last_reviewed_at) : "",
+      Array.isArray(it.images) ? it.images.join(" ") : "",
       fmtDateTime(it.created_at),
     ].map(csvCell).join(",")
   );
@@ -473,6 +576,18 @@ function backupJson() {
   );
   download(`错题本备份-${stamp()}.json`, text, "application/json;charset=utf-8");
   toast(`已备份 ${state.items.length} 条记录`, "good");
+}
+
+/* ---------------- 大图查看 ---------------- */
+function openLightbox(src) {
+  els.lightboxImg.src = src;
+  els.lightbox.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeLightbox() {
+  els.lightbox.hidden = true;
+  els.lightboxImg.src = "";
+  document.body.style.overflow = "";
 }
 
 /* ---------------- 筛选与输入 ---------------- */
@@ -517,6 +632,29 @@ function bindFilters() {
 
   els.exportBtn.addEventListener("click", exportCsv);
   els.backupBtn.addEventListener("click", backupJson);
+  els.imageInput.addEventListener("change", onPickImages);
+
+  els.previews.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-img-remove]");
+    if (!b) return;
+    const i = Number(b.dataset.imgRemove);
+    const f = state.pendingFiles[i];
+    if (f) URL.revokeObjectURL(f.url);
+    state.pendingFiles.splice(i, 1);
+    renderPreviews();
+  });
+
+  els.list.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-full]");
+    if (t) openLightbox(t.dataset.full);
+  });
+  els.lightboxClose.addEventListener("click", closeLightbox);
+  els.lightbox.addEventListener("click", (e) => {
+    if (e.target === els.lightbox) closeLightbox();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !els.lightbox.hidden) closeLightbox();
+  });
 }
 
 function updateHint() {

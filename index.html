@@ -74,6 +74,13 @@
         placeholder="例如：配方算错，把 -4x 看成了 +4x" />
     </div>
 
+    <div class="field">
+      <label class="field-label" for="imageInput">错题图片（可选，最多 3 张，每张 5MB 以内）</label>
+      <input id="imageInput" type="file" accept="image/*" multiple />
+      <div class="previews" id="previews" hidden></div>
+      <p class="hint" id="imageHint">可以拍照上传试卷或练习册，保存后在列表里点开看大图。</p>
+    </div>
+
     <button class="btn btn-primary btn-block" id="saveBtn">保存这道错题</button>
     <p class="form-tip" id="formTip" role="alert"></p>
   </section>
@@ -146,6 +153,11 @@
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="lightbox" id="lightbox" hidden>
+  <button type="button" class="lightbox-close" id="lightboxClose" aria-label="关闭大图">×</button>
+  <img id="lightboxImg" alt="错题大图" />
+</div>
 
 <script src="./assets/config.js"></script>
 <script src="./assets/app.js"></script>
