@@ -58,6 +58,7 @@ const els = {
   backupBtn: $("backupBtn"),
   chart: $("chart"),
   imageInput: $("imageInput"),
+  imageCount: $("imageCount"),
   previews: $("previews"),
   imageHint: $("imageHint"),
   lightbox: $("lightbox"),
@@ -194,6 +195,11 @@ async function removeImage(url) {
 function renderPreviews() {
   const files = state.pendingFiles;
   els.previews.hidden = files.length === 0;
+  if (els.imageCount) {
+    els.imageCount.textContent = files.length
+      ? `已选择 ${files.length} 张，还可以加 ${MAX_IMAGES - files.length} 张`
+      : "还没有选择图片";
+  }
   els.previews.innerHTML = files
     .map(
       (f, i) => `

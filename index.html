@@ -76,7 +76,11 @@
 
     <div class="field">
       <label class="field-label" for="imageInput">错题图片（可选，最多 3 张，每张 5MB 以内）</label>
-      <input id="imageInput" type="file" accept="image/*" multiple />
+      <div class="pick-row">
+        <label class="btn btn-ghost pick-btn" for="imageInput">选择图片</label>
+        <span class="hint" id="imageCount">还没有选择图片</span>
+        <input id="imageInput" type="file" accept="image/*" multiple class="visually-hidden" />
+      </div>
       <div class="previews" id="previews" hidden></div>
       <p class="hint" id="imageHint">可以拍照上传试卷或练习册，保存后在列表里点开看大图。</p>
     </div>
